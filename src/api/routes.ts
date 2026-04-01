@@ -83,6 +83,16 @@ export function createApiApp(options: ApiAppOptions): Hono {
     return c.json(task);
   });
 
+  app.post("/tasks/:id/cancel", async (c) => {
+    const payload = z
+      .object({
+        reason: z.string().optional(),
+      })
+      .parse(await c.req.json().catch(() => ({})));
+    const task = await options.runner.cancel(c.req.param("id"), payload.reason);
+    return c.json(task);
+  });
+
   app.post("/tasks/:id/reject", async (c) => {
     const payload = z
       .object({

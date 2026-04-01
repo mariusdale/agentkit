@@ -280,4 +280,35 @@ describe("AgentRunner", () => {
     const restored = await runner.restoreCheckpoint(completed.id, checkpoints[0]!.id);
     expect(restored.status).toBe("pending");
   });
+
+  it("cancels an in-flight task", async () => {
+    const runner = new AgentRunner({
+      llm: new MockProvider([
+        async (params) =>
+          new Promise((_, reject) => {
+            params.signal?.addEventListener(
+              "abort",
+              () => {
+                reject(params.signal?.reason ?? new Error("aborted"));
+              },
+              { once: true },
+            );
+          }),
+      ]),
+      tools: createEchoRegistry(),
+      store: new MemoryStore(),
+      trace: new TraceRecorder(new MemoryTraceStore()),
+    });
+
+    const task = await runner.createTask("cancel me");
+    const runPromise = runner.runTask(task.id);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const cancelled = await runner.cancel(task.id, "Operator requested stop.");
+    const finalTask = await runPromise;
+
+    expect(cancelled.status).toBe("cancelled");
+    expect(finalTask.status).toBe("cancelled");
+    expect(finalTask.error?.code).toBe("TASK_CANCELLED");
+  });
 });

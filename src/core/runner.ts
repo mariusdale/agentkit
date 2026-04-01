@@ -154,6 +154,8 @@ function taskError(code: string, message: string, recoverable: boolean): TaskErr
 export class AgentRunner {
   private readonly inFlight = new Map<string, Promise<TaskRecord>>();
 
+  private readonly abortControllers = new Map<string, AbortController>();
+
   private readonly defaults: Partial<TaskConfig>;
 
   private readonly capabilities: CapabilityFlags;
@@ -231,7 +233,7 @@ export class AgentRunner {
         `Task "${taskId}" is waiting for approval. Use approve() or reject() instead.`,
       );
     }
-    if (task.status === "completed") {
+    if (task.status === "completed" || task.status === "cancelled") {
       throw new InvalidTaskStateError(`Task "${taskId}" is already completed.`);
     }
 
@@ -308,6 +310,22 @@ export class AgentRunner {
     return this.config.trace.getTrace(taskId);
   }
 
+  public async cancel(taskId: string, reason = "Task cancelled by operator."): Promise<TaskRecord> {
+    const task = await this.getRequiredTask(taskId);
+    const state = await this.getRequiredState(taskId);
+
+    const controller = this.abortControllers.get(taskId);
+    if (controller) {
+      controller.abort(new Error(reason));
+    }
+
+    if (task.status === "completed" || task.status === "failed" || task.status === "cancelled") {
+      return task;
+    }
+
+    return this.cancelTask(task, state, reason);
+  }
+
   public async listCheckpoints(taskId: string) {
     return this.config.store.listCheckpoints(taskId);
   }
@@ -351,6 +369,7 @@ export class AgentRunner {
 
     const startedAt = Date.now();
     const controller = new AbortController();
+    this.abortControllers.set(taskId, controller);
     const timeout = setTimeout(() => {
       controller.abort(new Error(`Task exceeded timeout of ${task.config.timeoutMs}ms.`));
     }, task.config.timeoutMs);
@@ -497,6 +516,14 @@ export class AgentRunner {
         taskError("MAX_ITERATIONS", "Task reached the maximum number of iterations.", true),
       );
     } catch (error) {
+      if (controller.signal.aborted) {
+        return this.cancelTask(
+          task,
+          state,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+
       return this.failTask(
         task,
         state,
@@ -507,6 +534,7 @@ export class AgentRunner {
         ),
       );
     } finally {
+      this.abortControllers.delete(taskId);
       clearTimeout(timeout);
       const elapsedMs = Date.now() - startedAt;
       if (elapsedMs > task.config.timeoutMs && task.status !== "completed") {
@@ -652,6 +680,28 @@ export class AgentRunner {
       data: {
         code: error.code,
         message: error.message,
+      },
+    });
+    await this.createCheckpoint(task, state);
+    return task;
+  }
+
+  private async cancelTask(
+    task: TaskRecord,
+    state: AgentState,
+    reason: string,
+  ): Promise<TaskRecord> {
+    task.status = "cancelled";
+    task.error = taskError("TASK_CANCELLED", reason, true);
+    task.pendingToolCall = undefined;
+    task.updatedAt = now();
+    await this.config.store.updateTask(task);
+    await this.config.trace.log({
+      taskId: task.id,
+      type: "task_cancelled",
+      iteration: state.iteration,
+      data: {
+        reason,
       },
     });
     await this.createCheckpoint(task, state);

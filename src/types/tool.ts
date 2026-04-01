@@ -13,6 +13,26 @@ export interface ToolPermissions {
   maxDurationMs?: number;
 }
 
+export interface FileAccessPolicy {
+  roots?: string[];
+}
+
+export interface ShellAccessPolicy {
+  allowedCommands?: string[];
+  blockedCommands?: string[];
+  allowedCwds?: string[];
+  defaultCwd?: string;
+  timeoutMs?: number;
+}
+
+export interface NetworkAccessPolicy {
+  allowedHosts?: string[];
+  blockedHosts?: string[];
+  allowHttp?: boolean;
+  allowPrivateHosts?: boolean;
+  timeoutMs?: number;
+}
+
 export interface ToolContext {
   taskId: string;
   traceId: string;

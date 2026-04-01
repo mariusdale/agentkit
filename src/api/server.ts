@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 
 import { createApiApp } from "./routes";
 import { AgentRunner } from "../core/runner";
-import { AnthropicProvider } from "../llm/anthropic";
+import { createProviderFromEnv } from "../llm/from-env";
 import { FileStore } from "../store/file-store";
 import { fileReadTool } from "../tools/builtin/file-read";
 import { fileWriteTool } from "../tools/builtin/file-write";
@@ -20,7 +20,7 @@ tools.register(fileReadTool);
 tools.register(fileWriteTool);
 
 const runner = new AgentRunner({
-  llm: new AnthropicProvider(),
+  llm: createProviderFromEnv(),
   tools,
   store: new FileStore(),
   trace: new TraceRecorder(new FileTraceStore(), [new ConsoleTraceSink()]),

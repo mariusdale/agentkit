@@ -8,6 +8,8 @@ It gives you:
 - Typed tool registration with Zod validation
 - Durable-lite persistence through `TaskStore`
 - Append-only execution traces for debugging and replay
+- Provider adapters for Anthropic, OpenAI, Grok/xAI, Gemini, Ollama, and other OpenAI-compatible endpoints
+- Safer built-in file, shell, and HTTP tools with allowlist-oriented configuration
 - A thin Hono HTTP adapter when you want service-style access
 
 ## Install
@@ -16,10 +18,10 @@ It gives you:
 pnpm add agentkit zod
 ```
 
-For Anthropic-backed agents:
+Built-in provider adapters:
 
 ```bash
-pnpm add @anthropic-ai/sdk
+pnpm add @anthropic-ai/sdk openai dotenv
 ```
 
 ## Quickstart
@@ -27,19 +29,26 @@ pnpm add @anthropic-ai/sdk
 ```ts
 import {
   AgentRunner,
-  AnthropicProvider,
   MemoryStore,
   MemoryTraceStore,
+  OpenAIProvider,
   ToolRegistry,
   TraceRecorder,
-  shellTool,
+  createShellTool,
 } from "agentkit";
 
 const tools = new ToolRegistry();
-tools.register(shellTool);
+tools.register(
+  createShellTool({
+    allowedCwds: [process.cwd()],
+    allowedCommands: ["pwd", "ls"],
+  }),
+);
 
 const runner = new AgentRunner({
-  llm: new AnthropicProvider(),
+  llm: new OpenAIProvider({
+    model: "gpt-4o-mini",
+  }),
   tools,
   store: new MemoryStore(),
   trace: new TraceRecorder(new MemoryTraceStore()),
@@ -70,6 +79,7 @@ console.log(task.result?.output);
 - `runTask()` advances a stored task
 - `run()` is the convenience one-shot
 - `approve()` and `reject()` control approval-gated tool execution
+- `cancel()` stops an in-flight task safely
 - `resume()` continues failed or restored tasks
 
 ### `TaskStore`
@@ -111,6 +121,62 @@ Built-in tools in v0.1:
 - `readFile`
 - `writeFile`
 
+You can also create safer variants with:
+
+- `createShellTool({ allowedCwds, allowedCommands })`
+- `createFileReadTool({ roots })`
+- `createFileWriteTool({ roots })`
+- `createHttpRequestTool({ allowedHosts })`
+
+## Provider Compatibility
+
+First-class adapters:
+
+- `AnthropicProvider`
+- `OpenAIProvider`
+- `XAIProvider`
+- `GeminiProvider`
+- `OllamaProvider`
+- `OpenAICompatibleProvider`
+
+If you want a single environment-driven setup, use:
+
+```ts
+import { createProviderFromEnv } from "agentkit";
+```
+
+Supported values for `AGENTKIT_PROVIDER`:
+
+- `anthropic`
+- `openai`
+- `xai`
+- `gemini`
+- `ollama`
+- `compatible`
+
+`compatible` lets you target any OpenAI-compatible endpoint by setting `AGENTKIT_BASE_URL`, `AGENTKIT_API_KEY`, and `AGENTKIT_MODEL`.
+
+## Easy Local Testing
+
+1. Copy `.env.example` to `.env`
+2. Set `AGENTKIT_PROVIDER`
+3. Fill in the matching API key or use `ollama`
+4. Run:
+
+```bash
+pnpm install
+pnpm playground
+```
+
+For local open-source testing with Ollama:
+
+```bash
+ollama pull llama3.2
+cp .env.example .env
+# set AGENTKIT_PROVIDER=ollama
+pnpm playground
+```
+
 Dangerous tools are disabled unless both of these are true:
 
 1. The runner enables the capability
@@ -131,6 +197,7 @@ Endpoints:
 - `GET /tasks/:id`
 - `POST /tasks/:id/approve`
 - `POST /tasks/:id/reject`
+- `POST /tasks/:id/cancel`
 - `POST /tasks/:id/resume`
 - `GET /tasks/:id/trace`
 - `GET /tasks/:id/checkpoints`
@@ -145,6 +212,7 @@ Endpoints:
 - [simple-agent.ts](./examples/simple-agent.ts)
 - [multi-tool-agent.ts](./examples/multi-tool-agent.ts)
 - [devassemble-agent.ts](./examples/devassemble-agent.ts)
+- [playground.ts](./examples/playground.ts)
 
 ## Development
 

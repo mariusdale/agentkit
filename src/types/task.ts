@@ -7,6 +7,7 @@ export type TaskStatus =
   | "running"
   | "waiting_approval"
   | "completed"
+  | "cancelled"
   | "failed";
 
 export interface TaskConfig {

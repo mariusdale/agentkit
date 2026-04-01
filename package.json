@@ -2,10 +2,31 @@
   "name": "agentkit",
   "version": "0.1.0",
   "description": "Lightweight TypeScript SDK for building reliable LLM-powered agents.",
+  "license": "MIT",
   "type": "module",
   "main": "dist/index.cjs",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mariusdale/agentkit.git"
+  },
+  "homepage": "https://github.com/mariusdale/agentkit#readme",
+  "bugs": {
+    "url": "https://github.com/mariusdale/agentkit/issues"
+  },
+  "keywords": [
+    "agents",
+    "llm",
+    "sdk",
+    "ai",
+    "typescript",
+    "openai",
+    "anthropic",
+    "gemini",
+    "grok",
+    "ollama"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -25,6 +46,7 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "lint": "tsc --noEmit",
+    "playground": "tsx examples/playground.ts",
     "test": "vitest",
     "test:run": "vitest run",
     "serve": "tsx src/api/server.ts"
@@ -35,8 +57,10 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.56.0",
     "@hono/node-server": "^1.14.2",
+    "dotenv": "^16.6.1",
     "hono": "^4.8.2",
     "nanoid": "^5.1.5",
+    "openai": "^5.20.2",
     "picocolors": "^1.1.1",
     "zod": "^3.24.3",
     "zod-to-json-schema": "^3.24.6"

@@ -4,6 +4,7 @@ export type TraceEventType =
   | "task_created"
   | "task_start"
   | "task_complete"
+  | "task_cancelled"
   | "task_fail"
   | "llm_request"
   | "llm_response"

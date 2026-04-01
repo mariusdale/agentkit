@@ -1,0 +1,5 @@
+node_modules
+dist
+.agentkit
+coverage
+.DS_Store
